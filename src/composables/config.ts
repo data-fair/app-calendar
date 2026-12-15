@@ -4,6 +4,7 @@ import type { Config, ReglageDesCouleurs } from '@/config'
 import { inject, computed, ref, toRaw } from 'vue'
 import reactiveSearchParams from '@data-fair/lib-vue/reactive-search-params-global.js'
 import createDFrameAdapter from '@data-fair/frame/lib/vue-reactive/state-change-adapter.js'
+import { filters2params } from '@data-fair/lib-utils/filters'
 
 export type Translate = (key: string, named?: Record<string, unknown>) => string
 
@@ -44,6 +45,9 @@ export interface ConfigState {
   isAdmin: Ref<boolean>
   layout: Ref<string>
   error: Ref<string | null>,
+  missingField: Ref<string | undefined>
+  /** href of the dataset that answered 404 */
+  notFoundDatasetUrl: Ref<string | undefined>
   dFrameAdapter: ReturnType<typeof createDFrameAdapter>
   accessKey: string | null
 }
@@ -115,6 +119,25 @@ export function createConfig (t: Translate) {
     return null
   })
 
+  // the columns sent in the /lines requests (select and filters): data-fair refuses them when
+  // one is unknown. The other ones only feed the card of an event.
+  const missingField = computed(() => {
+    if (error.value || !schema.value.length) return undefined
+    const staticFilters = (config.value.staticFilters ?? []) as Array<{ field?: string | { key: string, label?: string } }>
+    const sentColumns = [
+      config.value.labelField as { key?: string, label?: string } | undefined,
+      color.value?.type === 'multicolor' ? { key: color.value.field } : undefined,
+      ...staticFilters
+        .map(f => ({ ...f, field: typeof f?.field === 'string' ? { key: f.field, label: undefined } : f?.field }))
+        .filter(f => f.field?.key && Object.keys(filters2params([f as any])).length > 0)
+        .map(f => f.field)
+    ]
+    const missing = sentColumns.find(c => c?.key && !c.key.startsWith('_') && !fields.value[c.key])
+    return missing?.label || missing?.key
+  })
+
+  const notFoundDatasetUrl = ref<string>()
+
   function setConfig (newConfig: any) {
     config.value = newConfig
   }
@@ -177,6 +200,8 @@ export function createConfig (t: Translate) {
         isAdmin,
         layout,
         error,
+        missingField,
+        notFoundDatasetUrl,
         dFrameAdapter,
         accessKey
       })

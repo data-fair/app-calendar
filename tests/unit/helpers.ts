@@ -72,6 +72,8 @@ export function makeConfigState (
     isAdmin: ref(opts.isAdmin ?? false),
     layout: ref(opts.isAdmin ? 'admin' : 'simple'),
     error: ref(null),
+    missingField: ref(undefined),
+    notFoundDatasetUrl: ref(undefined),
     dFrameAdapter: {} as never,
     accessKey: null
   } as unknown as ConfigState

@@ -23,7 +23,7 @@ function normalizeFilters (filters: any[]) {
 export const timestamp = ref(new Date().getTime())
 
 export function useCalendarData (t: Translate) {
-  const { config, color, dataset: mainDataset, startDateField, endDateField, dateField, labelField, openingHoursField, exceptionsField, layout, startDateType, endDateType } = useConfig()
+  const { config, color, dataset: mainDataset, startDateField, endDateField, dateField, labelField, openingHoursField, exceptionsField, layout, startDateType, endDateType, notFoundDatasetUrl } = useConfig()
   const { dayjs } = getLocaleDayjs()
   const { sendUiNotif } = useUiNotif()
 
@@ -36,7 +36,8 @@ export function useCalendarData (t: Translate) {
       query: computed(() => layout.value !== 'simple'
         ? { t: timestamp.value }
         : { finalizedAt: mainDataset.value?.finalizedAt }
-      )
+      ),
+      notifError: false
     }
   )
 
@@ -61,7 +62,8 @@ export function useCalendarData (t: Translate) {
     return palette
   })
   watch(categoriesError, (e) => {
-    if (e) sendUiNotif({ type: 'error', msg: t('errors.colorsLoadError'), error: e })
+    if (e?.status === 404) notFoundDatasetUrl.value = mainDataset.value?.href
+    else if (e) sendUiNotif({ type: 'error', msg: t('errors.colorsLoadError'), error: e })
   })
 
   const eventsQueryRaw = computed(() => {
@@ -93,7 +95,7 @@ export function useCalendarData (t: Translate) {
     // no range yet (planning view opened first): nothing to fetch, and the opening hours
     // expansion below needs start/end
     computed(() => mainDataset.value?.href && reactiveSearchParams.start && reactiveSearchParams.end ? `${mainDataset.value.href}/lines` : null),
-    { query: eventsQuery }
+    { query: eventsQuery, notifError: false }
   )
 
   const events = computed(() => {
@@ -205,7 +207,8 @@ export function useCalendarData (t: Translate) {
     return result
   })
   watch(eventsError, (e) => {
-    if (e) sendUiNotif({ type: 'error', msg: t('errors.eventsLoadError'), error: e })
+    if (e?.status === 404) notFoundDatasetUrl.value = mainDataset.value?.href
+    else if (e) sendUiNotif({ type: 'error', msg: t('errors.eventsLoadError'), error: e })
   })
 
   // also loading while the debounced query catches up, the previous period stays shown meanwhile

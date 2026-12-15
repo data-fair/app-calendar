@@ -1,7 +1,4 @@
 export default {
-  app: {
-    incompleteConfig: 'Incomplete configuration'
-  },
   calendar: {
     today: 'Today',
     previous: 'Previous',

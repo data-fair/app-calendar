@@ -57,7 +57,7 @@ export function buildApplication (configuration: Record<string, unknown>): Recor
     id: 'test-app',
     slug: 'test-app',
     title: 'Test app',
-    // same origin as the page: App.vue posts configuration errors to href + '/error'
+    // same origin as the page: what keeps the app from rendering is posted to href + '/error'
     href: '/data-fair/api/v1/applications/test-app',
     exposedUrl: 'http://mock.test/data-fair/app/test-app',
     apiUrl: '/data-fair/api/v1',
@@ -81,12 +81,34 @@ export async function setupMocks (page: Page, application: Record<string, unknow
     return route.fulfill({ contentType: 'application/json', body: JSON.stringify(mockSite) })
   })
   await page.route('**/data-fair/api/v1/applications/**', route => route.fulfill({ json: {} }))
+  await page.route('**/data-fair/api/v1/applications/test-app/error', route => route.fulfill({ status: 204 }))
 
   // defined before any script of the page; `writable: false` makes the inline assignment
   // of index.html unable to overwrite it
   await page.addInitScript((app) => {
     Object.defineProperty(window, 'APPLICATION', { configurable: true, enumerable: true, writable: false, value: app })
   }, application)
+}
+
+/** Messages the application reported to data-fair (POST {href}/error) since the page loaded. */
+export function collectReports (page: Page): string[] {
+  const reports: string[] = []
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && request.url().endsWith('/applications/test-app/error')) {
+      reports.push((request.postDataJSON() as { message: string }).message)
+    }
+  })
+  return reports
+}
+
+/** Stub window.triggerCapture as the capture service does, and tell whether it was called. */
+export async function trackCapture (page: Page): Promise<() => Promise<boolean>> {
+  await page.addInitScript(() => {
+    const w = window as unknown as { captured: boolean, triggerCapture: () => Promise<boolean> }
+    w.captured = false
+    w.triggerCapture = async () => { w.captured = true; return false }
+  })
+  return () => page.evaluate(() => (window as unknown as { captured: boolean }).captured)
 }
 
 export async function gotoApp (page: Page, query = ''): Promise<void> {

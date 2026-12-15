@@ -51,6 +51,7 @@ export function usePlanningData (getColor: (value: string) => unknown, t: Transl
     exceptionsField,
     color: colorConfig,
     layout,
+    notFoundDatasetUrl,
   } = useConfig()
   const { sendUiNotif } = useUiNotif()
 
@@ -119,7 +120,9 @@ export function usePlanningData (getColor: (value: string) => unknown, t: Transl
     } catch (e: any) {
       hasMore.value = false
       nextUrl.value = null
-      if (e?.response?.status !== 400) {
+      if (e?.response?.status === 404) {
+        notFoundDatasetUrl.value = dataset.value?.href
+      } else if (e?.response?.status !== 400) {
         sendUiNotif({ type: 'error', msg: t('planning.loadError'), error: e })
       }
     } finally {

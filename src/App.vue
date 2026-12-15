@@ -1,17 +1,16 @@
 <script setup lang="ts">
-import { mdiCalendar } from '@mdi/js'
-import { defineAsyncComponent, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { computed, defineAsyncComponent, watch } from 'vue'
+import DfApplicationError from '@data-fair/lib-vuetify/application-error.vue'
 import { useConfig } from '@/composables/config'
-import { ofetch } from 'ofetch'
 
-const { t } = useI18n()
-const { error } = useConfig()
+const { error, missingField, datasetUrl, notFoundDatasetUrl } = useConfig()
 
-watch(error, (message) => {
-  if (!message) return
-  ofetch(window.APPLICATION.href + '/error', { body: { message }, method: 'POST' }).catch(() => undefined)
-  // Unblocks the capture service even on an invalid configuration
+const datasetNotFound = computed(() => !!datasetUrl.value && notFoundDatasetUrl.value === datasetUrl.value)
+const cannotRender = computed(() => !!error.value || !!missingField.value || datasetNotFound.value)
+
+watch(cannotRender, (value) => {
+  if (!value) return
+  // Unblocks the capture service even when there is no calendar to show
   // (otherwise every capture waits for the full df:capture-delay).
   window.triggerCapture?.(false)
 }, { immediate: true })
@@ -27,15 +26,23 @@ const SnackBar = defineAsyncComponent(() => import('./components/SnackBar.vue'))
   <!-- fixed height app (df:overflow false): it fills its viewport and scrolls inside -->
   <v-app :class="{ 'bg-transparent': embedded }">
     <v-main class="h-screen overflow-hidden">
-      <template v-if="!error">
+      <template v-if="!cannotRender">
         <calendar />
         <snack-bar />
       </template>
-      <v-empty-state
+      <df-application-error
+        v-else-if="error"
+        kind="incompleteConfig"
+        :detail="error"
+      />
+      <df-application-error
+        v-else-if="missingField"
+        kind="fieldNotFound"
+        :field="missingField"
+      />
+      <df-application-error
         v-else
-        :title="error"
-        :headline="t('app.incompleteConfig')"
-        :icon="mdiCalendar"
+        kind="datasetNotFound"
       />
     </v-main>
   </v-app>
